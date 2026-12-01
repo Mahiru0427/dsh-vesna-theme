@@ -1,14 +1,14 @@
 {
-  "name": "dsh-vesna-theme",
-  "version": "0.3.6",
-  "description": "薇斯纳主题：青蓝、奶白、珊瑚粉与深海军蓝的明暗配色",
+  "name": "dsh-vesna-theme-opt",
+  "version": "0.3.6-opt.1",
+  "description": "薇斯纳主题（优化版）：壁纸与贴纸改走 HTTP 静态路由，客户端 bundle 从 6.36 MB 降到约 60 KB，启动更快。原版 dsh-vesna-theme 的可选替代。",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Mahiru0427/dsh-vesna-theme.git"
+    "url": "git+https://github.com/Antik314/dsh-vesna-theme.git"
   },
-  "homepage": "https://github.com/Mahiru0427/dsh-vesna-theme#readme",
+  "homepage": "https://github.com/Antik314/dsh-vesna-theme#readme",
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
@@ -37,6 +37,11 @@
         "@deepseek-ai/dsh-client-ui-settings-general",
         "@deepseek-ai/dsh-client-locale"
       ]
+    },
+    "host": {
+      "inject": [
+        "webServer"
+      ]
     }
   },
   "scripts": {
@@ -48,10 +53,13 @@
     "dsh-plugin",
     "deepseek-harness",
     "theme",
-    "vesna"
+    "vesna",
+    "optimized",
+    "lazy-assets"
   ],
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/"
-  }
+  "_note": "优化版由 DSH 会话生成，非上游官方版本；上游作者 Mahiru0427，MIT 许可。",
+  "bugs": {
+    "url": "https://github.com/Antik314/dsh-vesna-theme/issues"
+  },
+  "_upstream": "https://github.com/Mahiru0427/dsh-vesna-theme (MIT)"
 }
