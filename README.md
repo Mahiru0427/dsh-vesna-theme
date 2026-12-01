@@ -1,3 +1,7 @@
+> **本仓库是 [Mahiru0427/dsh-vesna-theme](https://github.com/Mahiru0427/dsh-vesna-theme) 的 fork。**
+> 额外做了一处性能优化：壁纸与贴纸改走 HTTP 静态路由，客户端 bundle 从 6.36 MB 降到约 63 KB。
+> 改动说明见 [OPTIMIZATION.md](./OPTIMIZATION.md)。视觉呈现与上游完全一致。
+
 # 薇斯纳主题（0.3.6）
 
 ## v0.3.6 更新

@@ -79,12 +79,11 @@ export function applyClient(ctx, React, css, assets) {
       materialManager.sync(state);
     };
     const artStyle=document.createElement('style');
-    // Keep large inline artwork out of CSS variable substitution limits.
-    const bytes=Uint8Array.from(atob(assets.wallpaper.split(',')[1]),ch=>ch.charCodeAt(0));
-    const imageUrl=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}));
-    const stickerBytes=Uint8Array.from(atob(assets.stickers.split(',')[1]),ch=>ch.charCodeAt(0));
-    const stickerUrl=URL.createObjectURL(new Blob([stickerBytes],{type:'image/webp'}));
-    const individualUrls=assets.individual.map(data=>URL.createObjectURL(new Blob([Uint8Array.from(atob(data.split(',')[1]),ch=>ch.charCodeAt(0))],{type:'image/webp'})));
+    // Assets are served over HTTP by the host half, so they can be used directly
+    // as URLs: no base64 decoding, no blob allocation, and the browser caches them.
+    const imageUrl=assets.wallpaper;
+    const stickerUrl=assets.stickers;
+    const individualUrls=assets.individual;
     artStyle.dataset.plugin='dsh-vesna-theme-art';
     // Desktop's Windows frame has an opaque sidebar fill underneath centerCol.
     // Target the CSS-module role observed in both installed layout versions,
@@ -94,7 +93,7 @@ export function applyClient(ctx, React, css, assets) {
     const disposePreviews=installButtonPreviews(controller,individualUrls);
     sync();
     const unsubscribe=controller.subscribe(sync);
-    return () => {unsubscribe();materialManager.dispose();disposePreviews();artStyle.remove();URL.revokeObjectURL(imageUrl);URL.revokeObjectURL(stickerUrl);individualUrls.forEach(url=>URL.revokeObjectURL(url));if(previous===null)body.removeAttribute('data-vesna-art');else body.setAttribute('data-vesna-art',previous);if(previousStickers===null)body.removeAttribute('data-vesna-stickers');else body.setAttribute('data-vesna-stickers',previousStickers);};
+    return () => {unsubscribe();materialManager.dispose();disposePreviews();artStyle.remove();if(previous===null)body.removeAttribute('data-vesna-art');else body.setAttribute('data-vesna-art',previous);if(previousStickers===null)body.removeAttribute('data-vesna-stickers');else body.setAttribute('data-vesna-stickers',previousStickers);};
   });
   ctx.effect(() => ctx.locale.register('settings.vesna', dictionaries));
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
