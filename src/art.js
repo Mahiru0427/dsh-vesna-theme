@@ -123,16 +123,28 @@ export function installHeroCopy(controller) {
   const original = new Map();
   const selector = `${role('headline')}:has(${role('fishHitbox')}) ${role('titleGroup')}>span:first-child`;
   const sentence = '找我什么事呀，亲爱的朋友~';
+  let patchTimer = 0, patching = false;
   const patch = () => {
-    for (const el of document.querySelectorAll(selector)) {
-      if (!original.has(el)) original.set(el,el.textContent);
-      if (el.textContent !== sentence) el.textContent=sentence;
+    if (patching) return;
+    patching = true;
+    try {
+      for (const el of document.querySelectorAll(selector)) {
+        if (!original.has(el)) original.set(el,el.textContent);
+        if (el.textContent !== sentence) el.textContent=sentence;
+      }
+      for (const el of original.keys()) if (!el.isConnected) original.delete(el);
+    } finally {
+      patching = false;
     }
-    for (const el of original.keys()) if (!el.isConnected) original.delete(el);
   };
-  const observer = new MutationObserver(patch);
+  const schedulePatch = () => {
+    if (patching || patchTimer) return;
+    patchTimer = setTimeout(() => { patchTimer = 0; patch(); }, 150);
+  };
+  const observer = new MutationObserver(schedulePatch);
   const previous = document.body.getAttribute('data-vesna-personal');
   const sync = () => {
+    clearTimeout(patchTimer);patchTimer=0;
     observer.disconnect();
     const enabled=controller.getSnapshot().enabled;
     document.body.toggleAttribute('data-vesna-personal',enabled);
@@ -142,6 +154,7 @@ export function installHeroCopy(controller) {
   sync();
   const unsubscribe=controller.subscribe(sync);
   return () => {
+    clearTimeout(patchTimer);patchTimer=0;
     unsubscribe();observer.disconnect();
     for(const[el,text]of original)if(el.isConnected)el.textContent=text;
     original.clear();

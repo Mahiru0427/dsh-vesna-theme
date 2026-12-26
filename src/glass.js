@@ -49,12 +49,12 @@ export function installLiquidGlassOptics() {
   const lensFor=(panel,bounds)=>{
     const w=bounds.width-4,h=bounds.height-4,dpr=Math.min(1,devicePixelRatio||1),old=lenses.get(panel);
     if(w<=0||h<=0)return;
-    if(old?.w===w&&old?.h===h&&old?.dpr===dpr)return;
+    if(old&&old.dpr===dpr&&Math.abs(w-old.w)<8&&Math.abs(h-old.h)<24)return;
     old?.filter.remove();
     const filter=document.createElementNS(svg.namespaceURI,'filter');
     const id='vesna-glass-edge-lens-'+(++nextLens);
     filter.id=id;filter.setAttribute('x','0%');filter.setAttribute('y','0%');filter.setAttribute('width','100%');filter.setAttribute('height','100%');filter.setAttribute('color-interpolation-filters','sRGB');
-    const canvas=document.createElement('canvas'),scale=Math.min(dpr,1024/Math.max(w,h));
+    const canvas=document.createElement('canvas'),scale=Math.min(dpr,512/Math.max(w,h));
     canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
     const context=canvas.getContext('2d'),pixels=context.createImageData(canvas.width,canvas.height);
     const edgeCanvas=document.createElement('canvas'),sheenCanvas=document.createElement('canvas');
@@ -117,6 +117,7 @@ export function installLiquidGlassOptics() {
     rimContext.putImageData(rimPixels,0,0);
     panel.style.setProperty('--vesna-rim-reflection',`url("${rimCanvas.toDataURL()}")`);
     const image=document.createElementNS(svg.namespaceURI,'feImage');image.setAttribute('href',canvas.toDataURL());image.setAttribute('preserveAspectRatio','none');image.setAttribute('result','normal');
+    canvas.width=canvas.height=0;edgeCanvas.width=edgeCanvas.height=0;sheenCanvas.width=sheenCanvas.height=0;rimCanvas.width=rimCanvas.height=0;
     const smooth=document.createElementNS(svg.namespaceURI,'feGaussianBlur');smooth.setAttribute('in','normal');smooth.setAttribute('stdDeviation','.35');smooth.setAttribute('result','lens');
     const displacement=document.createElementNS(svg.namespaceURI,'feDisplacementMap');displacement.setAttribute('in','SourceGraphic');displacement.setAttribute('in2','lens');displacement.setAttribute('scale',String(8+4*(motion.get(panel)?.energy||0)));displacement.setAttribute('xChannelSelector','R');displacement.setAttribute('yChannelSelector','G');
     filter.append(image,smooth,displacement);svg.firstElementChild.append(filter);lenses.set(panel,{filter,displacement,w,h,dpr});panel.style.setProperty('--vesna-edge-filter',`url("#${id}") blur(.6px)`);
@@ -190,15 +191,16 @@ export function installLiquidGlassOptics() {
       assistantMarks.delete(root);restore(root);
     }
   };
-  const visible=new Set(),pending=new Set();let workTimer=0,scrollTimer=0,scrolling=false;
-  const flush=()=>{workTimer=0;if(disposed||scrolling)return;const panel=pending.values().next().value;if(!panel)return;pending.delete(panel);if(panel.isConnected&&visible.has(panel)&&document.body.hasAttribute('data-vesna-art'))prepare(panel);if(pending.size)workTimer=setTimeout(flush,16)};
+  const visible=new Set(),pending=new Set(),lastResizeBuild=new Map();let workTimer=0,scrollTimer=0,mutTimer=0,styleDirty=false,scrolling=false;
+  const RESIZE_COOLDOWN_MS=350;
+  const flush=()=>{workTimer=0;if(disposed||scrolling)return;const panel=pending.values().next().value;if(!panel)return;pending.delete(panel);if(panel.isConnected&&visible.has(panel)&&document.body.hasAttribute('data-vesna-art')){lastResizeBuild.set(panel,Date.now());prepare(panel);}if(pending.size)workTimer=setTimeout(flush,16)};
   const schedule=panel=>{pending.add(panel);if(!workTimer&&!scrolling)workTimer=setTimeout(flush,80)};
   function onScroll(){leave();scrolling=true;clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{scrolling=false;if(!workTimer&&pending.size)workTimer=setTimeout(flush,0)},120)}
   const visibility=new IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting){visible.add(e.target);schedule(e.target)}else{visible.delete(e.target);pending.delete(e.target)}}},{rootMargin:'100px'});
-  const resize=new ResizeObserver(entries=>{for(const e of entries)if(visible.has(e.target))schedule(e.target)});
-  const scan=(records=[])=>{if(records.some(x=>(x.target instanceof Element?x.target:x.target.parentElement)?.closest('style')))styleCount=-1;markAssistants();for(const panel of document.querySelectorAll(selector))if(!watched.has(panel)){watched.add(panel);visibility.observe(panel);resize.observe(panel)}for(const panel of watched)if(!panel.isConnected||!panel.matches(selector)){visibility.unobserve(panel);resize.unobserve(panel);watched.delete(panel);restore(panel)}};
-  const mutations=new MutationObserver(scan);mutations.observe(document.documentElement,{childList:true,subtree:true});scan();
-  return ()=>{disposed=true;clearTimeout(workTimer);clearTimeout(scrollTimer);pending.clear();visible.clear();mutations.disconnect();visibility.disconnect();resize.disconnect();watched.clear();for(const[root,old]of assistantMarks){if(old===null)root.removeAttribute('data-vesna-assistant');else root.setAttribute('data-vesna-assistant',old)}assistantMarks.clear();document.removeEventListener('pointermove',move);document.removeEventListener('pointerover',move);document.removeEventListener('pointerout',out);document.removeEventListener('mouseleave',leave);document.removeEventListener('scroll',onScroll,{capture:true});window.removeEventListener('blur',leave);reduced.removeEventListener('change',reduce);if(frame)cancelAnimationFrame(frame);for(const [panel]of previous)restore(panel);active=null;motion.clear();lenses.clear();svg.remove()};
+  const resize=new ResizeObserver(entries=>{const now=Date.now();for(const e of entries){if(!visible.has(e.target))continue;const prev=lastResizeBuild.get(e.target)||0;if(now-prev>=RESIZE_COOLDOWN_MS)schedule(e.target);else if(!pending.has(e.target)){pending.add(e.target);if(!workTimer&&!scrolling)workTimer=setTimeout(flush,Math.max(80,RESIZE_COOLDOWN_MS-(now-prev)));}}});
+  const scan=()=>{if(disposed)return;if(styleDirty){styleDirty=false;styleCount=-1;}markAssistants();for(const panel of document.querySelectorAll(selector))if(!watched.has(panel)){watched.add(panel);visibility.observe(panel);resize.observe(panel)}for(const panel of watched)if(!panel.isConnected||!panel.matches(selector)){visibility.unobserve(panel);resize.unobserve(panel);watched.delete(panel);lastResizeBuild.delete(panel);restore(panel)}};
+  const mutations=new MutationObserver(records=>{if(records.some(x=>(x.target instanceof Element?x.target:x.target.parentElement)?.closest('style')))styleDirty=true;if(!mutTimer)mutTimer=setTimeout(()=>{mutTimer=0;scan();},120);});mutations.observe(document.documentElement,{childList:true,subtree:true});scan();
+  return ()=>{disposed=true;clearTimeout(workTimer);clearTimeout(scrollTimer);clearTimeout(mutTimer);pending.clear();visible.clear();lastResizeBuild.clear();mutations.disconnect();visibility.disconnect();resize.disconnect();watched.clear();for(const[root,old]of assistantMarks){if(old===null)root.removeAttribute('data-vesna-assistant');else root.setAttribute('data-vesna-assistant',old)}assistantMarks.clear();document.removeEventListener('pointermove',move);document.removeEventListener('pointerover',move);document.removeEventListener('pointerout',out);document.removeEventListener('mouseleave',leave);document.removeEventListener('scroll',onScroll,{capture:true});window.removeEventListener('blur',leave);reduced.removeEventListener('change',reduce);if(frame)cancelAnimationFrame(frame);for(const [panel]of previous)restore(panel);active=null;motion.clear();lenses.clear();svg.remove()};
 }
 
 // Static Gaussian material: no canvas, SVG displacement or pointer animation.
