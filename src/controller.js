@@ -9,6 +9,7 @@ export function createController(theme, storage, overrides, artOverrides = overr
   let enabled = true;
   let wallpaper = true;
   let stickers = true;
+  let sidebarCompat = false;
   let material = 'liquid';
   let storageState = 'saved';
   let readOnly = false;
@@ -25,6 +26,7 @@ export function createController(theme, storage, overrides, artOverrides = overr
       enabled = data.enabled;
       wallpaper = typeof data.wallpaper === 'boolean' ? data.wallpaper : true;
       stickers = typeof data.stickers === 'boolean' ? data.stickers : true;
+      sidebarCompat = typeof data.sidebarCompat === 'boolean' ? data.sidebarCompat : false;
       material = data.material === 'gaussian' ? 'gaussian' : 'liquid';
     } catch { storageState = 'unavailable'; }
   }
@@ -32,14 +34,14 @@ export function createController(theme, storage, overrides, artOverrides = overr
     if (readOnly) return;
     try {
       if (!storage) throw new Error('storage unavailable');
-      storage.setItem(STORAGE_KEY, JSON.stringify({ version:1, enabled, wallpaper, stickers, material }));
+      storage.setItem(STORAGE_KEY, JSON.stringify({ version:1, enabled, wallpaper, stickers, sidebarCompat, material }));
       storageState = 'saved';
     } catch { storageState = 'unavailable'; }
   }
   function publish() {
     if (disposed) return;
     const active = theme.getTheme();
-    snapshot = Object.freeze({ enabled, wallpaper, stickers, material, storageState, preference:active.preference, scheme:active.active.colorScheme });
+    snapshot = Object.freeze({ enabled, wallpaper, stickers, sidebarCompat, material, storageState, preference:active.preference, scheme:active.active.colorScheme });
     for (const listener of listeners) listener();
   }
   function reconcile() {
@@ -55,7 +57,7 @@ export function createController(theme, storage, overrides, artOverrides = overr
     syncTheme: publish,
     syncStorage() {
       if (disposed) return;
-      enabled = true; wallpaper = true; stickers = true; material = 'liquid'; readOnly = false; storageState = 'saved';
+      enabled = true; wallpaper = true; stickers = true; sidebarCompat = false; material = 'liquid'; readOnly = false; storageState = 'saved';
       read(); reconcile();
     },
     choose(mode) {
@@ -68,9 +70,10 @@ export function createController(theme, storage, overrides, artOverrides = overr
     },
     setDecoration(name, value) {
       if (disposed) return;
-      if (!['wallpaper', 'stickers'].includes(name) || typeof value !== 'boolean') throw new Error('Invalid decoration');
+      if (!['wallpaper', 'stickers', 'sidebarCompat'].includes(name) || typeof value !== 'boolean') throw new Error('Invalid decoration');
       if (name === 'wallpaper') wallpaper = value;
-      else stickers = value;
+      else if (name === 'stickers') stickers = value;
+      else sidebarCompat = value;
       persist(); reconcile();
     },
     setMaterial(value) {
